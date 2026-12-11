@@ -78,6 +78,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 6px;b
     <div class="read" aria-live="polite">
       <div class="mut" style="color:#9aa5ae">本期加班費 + 夜班加給</div>
       <div class="big num" id="tCo">$0</div>
+      <p id="noSal" hidden style="margin:8px 0 0;color:#ff6a5e;font-size:14px">先到「設定」填月薪，金額才會算出來。</p>
       <div class="kv"><span>加班時數 / 補休</span><b class="num" id="tOt">0</b></div>
     </div>
 
@@ -95,7 +96,6 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 6px;b
 
     <div class="card">
       <div class="acts" style="justify-content:space-between"><h2 style="margin:0">本期出勤</h2><button type="button" id="undo" hidden>復原刪除</button></div>
-      <p class="mut" id="sample" hidden style="margin:8px 0 0">目前是範例資料，加入第一筆後會自動清掉。</p>
       <div id="ls"></div>
     </div>
   </section>
@@ -123,7 +123,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 6px;b
     <div class="card">
       <h2>設定</h2>
       <div class="form">
-        <label>月薪（本薪 + 伙食）<input type="number" id="sal" inputmode="numeric" min="0" step="1"></label>
+        <label>月薪（本薪 + 伙食）<input type="number" id="sal" placeholder="例如 36000" inputmode="numeric" min="0" step="1"></label>
         <label>夜班加給（每次）<input type="number" id="na" inputmode="numeric" min="0" step="1"></label>
       </div>
       <details><summary>國定假日清單</summary>
@@ -195,12 +195,8 @@ const curPeriod=d=>{const m=d.getDate()>20?new Date(d.getFullYear(),d.getMonth()
 
 let st;
 try{st=JSON.parse(localStorage.getItem(K))}catch(e){}
-if(!st){const[y,m]=curPeriod(new Date()).split('-').map(Number);const d=k=>ymd(new Date(y,m-2,21+k));
-  st={sal:36000,na:360,inc:false,hol:HOL,sample:true,es:[
-    {id:1,d:d(1),s:'08:00',e:'20:00',b:1.5,t:'auto',n:false},
-    {id:2,d:d(5),s:'08:00',e:'20:00',b:1.5,t:'auto',n:false},
-    {id:3,d:d(6),s:'08:00',e:'20:00',b:1.5,t:'auto',n:false},
-    {id:4,d:d(8),s:'08:00',e:'21:30',b:1.5,t:'auto',n:false}]};}
+if(!st)st={sal:0,na:360,hol:HOL,es:[]};
+if(st.sample){st.es=[];st.sample=false}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
 const hols=()=>{const m={};for(const l of st.hol.split('\n')){const x=l.trim().match(/^(\d{4}-\d{2}-\d{2})\s*(.*)$/);if(x)m[x[1]]=x[2]||'國定假日'}return m};
 
@@ -238,7 +234,7 @@ function render(){
   $('rate').textContent=`時薪 $${hCo.toFixed(2)}（月薪 ÷ 240）`;
   $('ls').innerHTML=es.length?es.map(x=>{const ty=dtype(x),w=worked(x),c=segs(ty,w).reduce((s,[,r,h])=>s+r*h*hCo,0)+(x.n?N:0);
     return`<div class="ent"><div><b>${esc(x.d.slice(5).replace('-','/'))}（${WD[parse(x.d).getDay()]}）</b> · ${esc(ty)}${x.t==='auto'?'':'＊'}${x.n?' · 夜班':''}<div class="sub num">${esc(x.s)}–${esc(x.e)}　工時 ${hr(w)}h</div></div><div class="amt num">$${money(c)}</div><div class="ops"><button type="button" data-ed="${x.id}">編輯</button><button type="button" data-del="${x.id}">刪除</button></div></div>`}).join(''):'<p class="mut">本期還沒有紀錄。</p>';
-  $('sample').hidden=!st.sample;preview();advice(hCo)}
+  $('noSal').hidden=!!st.sal;preview();advice(hCo)}
 
 function advice(h){const N=+st.na||0,u=(ty,w)=>segs(ty,w).reduce((s,[,r,x])=>s+r*x,0)*h;
   const S=[['平日日班','平日',10.5,0],['平日夜班','平日',10.5,1],['休息日 8h','休息日',8,0],['休息日日班','休息日',10.5,0],['休息日 12h','休息日',12,0],['例假 4h＊','例假',4,0],['例假日班＊','例假',10.5,0],['例假 12h＊','例假',12,0],['國定／颱風 4h','國定假日',4,0],['國定／颱風日班','國定假日',10.5,0]]
@@ -259,10 +255,9 @@ let editId=null,last=null;
 function preview(){const x={d:$('d').value,s:$('s').value,e:$('e').value,b:$('b').value,t:$('t').value};if(!x.d||!x.s||!x.e){$('pv').textContent='';return}
   const w=worked(x);$('pv').textContent=`→ ${dtype(x)}，實際工時 ${hr(w)}h`+(w>12?'（超過 12h）':'')}
 function autoNight(){const[sh,sm]=$('s').value.split(':').map(Number),[eh,em]=$('e').value.split(':').map(Number);$('n').checked=eh*60+em<=sh*60+sm}
-function resetForm(){editId=null;$('fTitle').textContent='新增一天';$('save').textContent='加入';$('cancel').hidden=true;const l=st.sample?null:st.es.map(x=>x.d).sort().pop();$('d').value=l?add(l,1):ymd(new Date());preview()}
+function resetForm(){editId=null;$('fTitle').textContent='新增一天';$('save').textContent='加入';$('cancel').hidden=true;const l=st.es.map(x=>x.d).sort().pop();$('d').value=l?add(l,1):ymd(new Date());preview()}
 
-$('f').addEventListener('submit',ev=>{ev.preventDefault();if(st.sample){st.es=[];st.sample=false}
-  const x={id:editId||Date.now(),d:$('d').value,s:$('s').value,e:$('e').value,b:+$('b').value||0,t:$('t').value,n:$('n').checked};
+$('f').addEventListener('submit',ev=>{ev.preventDefault();const x={id:editId||Date.now(),d:$('d').value,s:$('s').value,e:$('e').value,b:+$('b').value||0,t:$('t').value,n:$('n').checked};
   if(editId)st.es=st.es.map(y=>y.id===editId?x:y);else st.es.push(x);
   const v=curPeriod(parse(x.d));if([...$('period').options].some(o=>o.value===v))$('period').value=v;
   save();resetForm();render()});
@@ -274,7 +269,7 @@ $('ls').addEventListener('click',ev=>{const ed=ev.target.dataset.ed,dl=ev.target
   if(ed){const x=st.es.find(y=>y.id==ed);editId=x.id;for(const k of['d','s','e','b','t'])$(k).value=x[k];$('n').checked=x.n;$('fTitle').textContent='編輯 '+x.d.slice(5).replace('-','/');$('save').textContent='儲存';$('cancel').hidden=false;preview();$('f').scrollIntoView({behavior:'smooth',block:'start'})}
   if(dl){last=st.es.find(y=>y.id==dl);st.es=st.es.filter(y=>y.id!=dl);$('undo').hidden=false;save();render()}});
 $('undo').onclick=()=>{if(last){st.es.push(last);last=null;$('undo').hidden=true;save();render()}};
-$('sal').value=st.sal;$('na').value=st.na;$('hol').value=st.hol;
+$('sal').value=st.sal||'';$('na').value=st.na;$('hol').value=st.hol;
 $('sal').oninput=()=>{st.sal=+$('sal').value||0;save();render()};
 $('na').oninput=()=>{st.na=+$('na').value||0;save();render()};
 $('holSave').onclick=()=>{st.hol=$('hol').value;save();render();$('holSave').textContent='已儲存';setTimeout(()=>$('holSave').textContent='儲存清單',1500)};
