@@ -139,7 +139,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 6px;b
         </tbody></table></div>
         <p class="mut">週六 = 休息日；週日在同週（一到日）週六也上班時 = 例假，否則 = 休息日。整段班算開始那天。時薪 = 月薪 ÷ 240。結算區間為上月 21 日到本月 20 日。</p>
       </details>
-      <p class="mut" style="margin-bottom:0">資料只存在這支手機的瀏覽器裡，不會上傳。</p>
+      <p class="mut" style="margin-bottom:0">資料只存在這支手機的瀏覽器裡，不會上傳。打開過一次之後，沒有網路也能用。</p>
     </div>
   </section>
 </div>
@@ -278,6 +278,7 @@ function route(){const h=location.hash.slice(1),cur=TABS.includes(h)?h:'record';
   for(const a of document.querySelectorAll('.tabs a'))a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+cur)}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 periods();resetForm();render();route();
+try{if('serviceWorker' in navigator&&location.hostname.endsWith('github.io'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
 </script>
 </body>
