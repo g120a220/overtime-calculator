@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>加班薪資計算機</title>
+<meta name="claude:search" content="手機優先的加班費計算機：逐日輸入上下班時間與休息時數，自動判斷平日、休息日、例假、國定假日與颱風天，依倍率分列時數與金額。並排比較公司算法與勞基法最低標準，標示超時與七休一警示，附各種班別的收益比較與加班利益最大化規則。資料只存在本機瀏覽器。類似薪資單核對工具或加班費試算表。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 冷靜、精確，像工廠控制室的讀數面板
+   IDEA: 薪資單核對機：一筆筆打卡，右邊的大讀數即時跳動
+   PICTURE: 大讀數面板（公司應發 vs 法定最低 vs 差額）＋倍率分列條
+   COLOUR and TYPE: 鋼灰面板、黑字、白底卡、警示紅；Inter Tight 數字 + Noto Sans TC
+   LAYOUT: 讀數佔上方 40%，輸入表單在旁；手機上依序堆疊：標題、讀數、輸入 */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--card:light-dark(#fff,#22272b);--ink:light-dark(#0d0f11,#eef1f3);--mut:light-dark(#56606a,#9aa5ae);--line:light-dark(#c3cad0,#343b41);--red:#e8251a;--ok:light-dark(#1d6b45,#5fd49a);--field:light-dark(#f3f5f7,#1a1e21)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(4vw,14px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Inter Tight","Noto Sans TC",sans-serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,6vw,40px)}h2{font-size:20px;margin-bottom:12px}
+.card{background:var(--card);border-radius:14px;padding:clamp(16px,3vw,24px)}
+.num{font-family:"Inter Tight",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mut{color:var(--mut);font-size:14px}
+input,select,button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:8px 10px;width:100%}
+button{cursor:pointer;font-weight:600;width:auto;padding:8px 16px}
+.pri{background:var(--ink);color:var(--card);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut);font-size:13px}
+pre,.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.read{background:#0d0f11;color:#eef1f3;border-radius:14px;padding:clamp(18px,3vw,28px);display:grid;gap:14px;align-content:start}
+.big{font-size:clamp(40px,9vw,64px);line-height:1;font-weight:700}
+.kv{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #343b41;padding-top:10px;flex-wrap:wrap}
+.kv b{font-family:"Inter Tight",sans-serif;font-size:22px}
+.diff{color:#ff6a5e}.diff.zero{color:#5fd49a}
+.per{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.per select{width:auto}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.form label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.form .full{grid-column:1/-1}
+.chk{display:flex!important;align-items:center;gap:8px;color:var(--ink)!important;font-size:16px!important}
+.chk input{width:22px;min-height:22px}
+.prev{font-size:14px;color:var(--mut);min-height:1.5em}
+.warns{display:grid;gap:6px}.warn{background:rgba(232,37,26,.14);border-left:4px solid var(--red);padding:8px 12px;border-radius:6px;font-size:14px}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="wrap">
+  <div class="per" style="justify-content:space-between">
+    <h1>加班薪資計算機</h1>
+    <label class="per mut">結算月 <select id="period"></select></label>
+  </div>
+  <p class="mut" id="range" style="margin:6px 0 0"></p>
+  <div class="top">
+    <div class="read" aria-live="polite">
+      <div><div style="font-size:14px;color:#9aa5ae">公司算法：加班費 + 夜班加給</div><div class="big num" id="tCo">0</div></div>
+      <div class="kv"><span>法定最低</span><b class="num" id="tLaw">0</b></div>
+      <div class="kv"><span>公司少給</span><b class="num diff" id="tDiff">0</b></div>
+      <div class="kv"><span>加班時數（計入 46h 上限）</span><b class="num" id="tOt">0</b></div>
+      <div class="kv"><span>夜班次數 / 例假補休</span><b class="num" id="tNight">0</b></div>
+      <div class="warns" id="warns"></div>
+    </div>
+    <form class="card form" id="f">
+      <h2 class="full" id="fTitle">新增一天</h2>
+      <label class="full">日期<input type="date" id="d" required></label>
+      <label>上班<input type="time" id="s" value="20:00" required></label>
+      <label>下班<input type="time" id="e" value="08:00" required></label>
+      <label>扣休息（小時）<input type="number" id="b" step="0.25" min="0" value="1.5" inputmode="decimal"></label>
+      <label>日期類型<select id="t"><option value="auto">自動判斷</option><option>平日</option><option>休息日</option><option>例假</option><option>國定假日</option><option>颱風天</option></select></label>
+      <label class="chk full"><input type="checkbox" id="n"> 夜班 +360（跨午夜自動勾）</label>
+      <div class="prev full" id="pv"></div>
+      <div class="full per"><button class="pri" type="submit" id="save">加入</button><button type="button" id="cancel" hidden>取消編輯</button></div>
+    </form>
+  </div>
+</div></section>
+
+<style>.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}.r{color:var(--red);font-weight:600}.g{color:var(--ok)}</style>
+<section class="band" style="padding-top:0"><div class="wrap two">
+  <div class="card">
+    <h2>照倍率分列（對薪資單用）</h2>
+    <div class="scroll"><table id="bk"><thead><tr><th>項目</th><th>倍率</th><th>公司 h</th><th>公司 $</th><th>法定 h</th><th>法定 $</th></tr></thead><tbody></tbody></table></div>
+    <p class="mut" id="rate"></p>
+  </div>
+  <div class="card">
+    <div class="per" style="justify-content:space-between"><h2 style="margin:0">本期出勤</h2><button type="button" id="undo" hidden>復原刪除</button></div>
+    <p class="mut" id="sample" hidden>目前是範例資料，填入你自己的第一筆前可以先按「清除範例」。 <button type="button" id="clr">清除範例</button></p>
+    <table class="stack" id="ls"><thead><tr><th>日期</th><th>時間</th><th>工時</th><th>類型</th><th>公司 $</th><th></th></tr></thead><tbody></tbody></table>
+  </div>
+</div></section>
+
+<style>.tips{display:grid;gap:12px;padding:0;margin:0;list-style:none;counter-reset:t}.tips li{border-left:4px solid var(--ink);padding:4px 0 4px 14px}.tips b{display:block;font-family:"Inter Tight","Noto Sans TC",sans-serif;font-size:17px}.best{color:var(--red);font-weight:700}</style>
+<section class="band" style="padding-top:0"><div class="wrap two">
+  <div class="card">
+    <h2>哪種班最賺：每種情境多拿多少</h2>
+    <div class="scroll"><table id="sc"><thead><tr><th>情境</th><th>工時</th><th>多拿</th><th>每小時多拿</th></tr></thead><tbody></tbody></table></div>
+    <p class="mut">照公司規則和你的月薪算；「多拿」= 月薪以外另外入帳的錢。紅字是每小時效率最高的三種。</p>
+  </div>
+  <div class="card">
+    <h2>利益最大化規則</h2>
+    <ol class="tips" id="tips"></ol>
+  </div>
+</div></section>
+
+<style>details{margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}textarea{width:100%;min-height:220px;font:14px/1.5 ui-monospace,monospace;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px}</style>
+<section class="band" style="padding-top:0"><div class="wrap card">
+  <h2>設定</h2>
+  <div class="form">
+    <label>月薪（本薪 + 伙食）<input type="number" id="sal" inputmode="numeric" min="0" step="1"></label>
+    <label>夜班加給（每次）<input type="number" id="na" inputmode="numeric" min="0" step="1"></label>
+    <label class="chk full"><input type="checkbox" id="inc"> 法定欄把夜班加給算入時薪基準（爭點，預設關）</label>
+  </div>
+  <details><summary>國定假日清單（可編輯，一行一天）</summary>
+    <p class="mut">放的是「實際放假的平日」，週末那天照週末算，補假日算國定假日。依人事總處 115、116 年行事曆；公司另有調整就直接改。格式：2027-02-08 春節</p>
+    <textarea id="hol" spellcheck="false"></textarea>
+    <button type="button" id="holSave" style="margin-top:8px">儲存清單</button>
+  </details>
+  <details><summary>規則說明</summary>
+    <div class="scroll"><table><thead><tr><th>類型</th><th>公司</th><th>法定最低</th></tr></thead><tbody>
+      <tr><td>平日</td><td>8h 後：前 2h ×1.34，之後 ×1.67</td><td>同左</td></tr>
+      <tr><td>休息日</td><td>1–2h ×1.34、3–4h ×1.67、5h 起 ×2.67</td><td>1–2h ×1.34、3–8h ×1.67、9h 起 ×2.67</td></tr>
+      <tr><td>例假</td><td>8h 內算 8h（×1）、8h 後 ×2.67、補休 1 天</td><td>8h 內加倍、8h 後 ×2</td></tr>
+      <tr><td>國定假日</td><td>8h 內算 8h（×1）、之後 ×1.34 / ×1.67</td><td>同左</td></tr>
+      <tr><td>颱風天</td><td>同國定假日，無補休</td><td>法律沒強制加給，以平日計</td></tr>
+    </tbody></table></div>
+    <p class="mut">自動判斷：週六 = 休息日；週日在同一週（週一到週日）的週六也有上班時算例假，否則算休息日；清單裡的日期算國定假日。整段班算在上班開始的那天。時薪 = 月薪 ÷ 240。這不是法律意見，有疑問打 1955。</p>
+  </details>
+  <p class="mut">資料只存在這支手機的瀏覽器裡，不會上傳。</p>
+</div></section>
+
+<script>
+{
+const K='otcalc.v1';
+const HOL=`2026-01-01 元旦
+2026-02-16 除夕
+2026-02-17 春節
+2026-02-18 春節
+2026-02-19 春節
+2026-02-20 小年夜補假
+2026-02-27 和平紀念日補假
+2026-04-03 兒童節補假
+2026-04-06 清明節補假
+2026-05-01 勞動節
+2026-06-19 端午節
+2026-09-25 中秋節
+2026-09-28 教師節
+2026-10-09 國慶日補假
+2026-10-26 光復節補假
+2026-12-25 行憲紀念日
+2027-01-01 元旦
+2027-02-04 小年夜
+2027-02-05 除夕
+2027-02-08 春節
+2027-02-09 春節補假
+2027-02-10 春節補假
+2027-03-01 和平紀念日補假
+2027-04-05 清明節
+2027-04-06 兒童節補假
+2027-04-30 勞動節補假
+2027-06-09 端午節
+2027-09-15 中秋節
+2027-09-28 教師節
+2027-10-11 國慶日補假
+2027-10-25 光復節
+2027-12-24 行憲紀念日補假
+2027-12-31 元旦補假`;
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const add=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>Math.round(v).toLocaleString('zh-TW');
+const hr=v=>(+v.toFixed(2)).toString();
+const WD='日一二三四五六';
+
+let st;
+try{st=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!st){const t=new Date();const m=t.getDate()>20?new Date(t.getFullYear(),t.getMonth()+1,1):t;const y=m.getFullYear(),mo=m.getMonth();
+  const d=k=>ymd(new Date(y,mo-1,21+k));
+  st={sal:36000,na:360,inc:false,hol:HOL,sample:true,es:[
+    {id:1,d:d(1),s:'08:00',e:'20:00',b:1.5,t:'auto',n:false},
+    {id:2,d:d(3),s:'20:00',e:'08:00',b:1.5,t:'auto',n:true},
+    {id:3,d:d(4),s:'20:00',e:'08:00',b:1.5,t:'auto',n:true},
+    {id:4,d:d(8),s:'08:00',e:'21:30',b:1.5,t:'auto',n:false}]};}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
+const hols=()=>{const m={};for(const l of st.hol.split('\n')){const x=l.trim().match(/^(\d{4}-\d{2}-\d{2})\s*(.*)$/);if(x)m[x[1]]=x[2]||'國定假日'}return m};
+
+function worked(x){const[sh,sm]=x.s.split(':').map(Number),[eh,em]=x.e.split(':').map(Number);let m=eh*60+em-(sh*60+sm);if(m<=0)m+=1440;return Math.max(0,m/60-(+x.b||0))}
+function dtype(x){if(x.t!=='auto')return x.t;const w=parse(x.d).getDay();
+  if(w===6)return'休息日';
+  if(w===0)return st.es.some(y=>y.d===add(x.d,-1))?'例假':'休息日';
+  return hols()[x.d]?'國定假日':'平日'}
+function segs(type,w,law){const s=[],p=(l,r,h)=>{if(h>1e-9)s.push([l,r,h])},ot=Math.max(0,w-8),cl=(v,a)=>Math.min(a,Math.max(0,v));
+  if(type==='颱風天'&&law)type='平日';
+  if(type==='平日'){p('平日加班',1.34,Math.min(2,ot));p('平日加班',1.67,ot-2)}
+  else if(type==='休息日'){p('休息日',1.34,Math.min(2,w));if(law){p('休息日',1.67,cl(w-2,6));p('休息日',2.67,w-8)}else{p('休息日',1.67,cl(w-2,2));p('休息日',2.67,w-4)}}
+  else if(type==='例假'){if(w>0)p('例假 8h內',1,8);p('例假 8h後',law?2:2.67,ot)}
+  else{if(w>0)p(type+' 8h內',1,8);p(type+'加班',1.34,Math.min(2,ot));p(type+'加班',1.67,ot-2)}
+  return s}
+const otH=(type,w)=>type==='休息日'?w:type==='例假'?0:Math.max(0,w-8);
+
+function periods(){const sel=$('period'),t=new Date(),base=t.getDate()>20?new Date(t.getFullYear(),t.getMonth()+1,1):new Date(t.getFullYear(),t.getMonth(),1);let h='';
+  for(let i=-12;i<=2;i++){const d=new Date(base.getFullYear(),base.getMonth()+i,1);const v=d.getFullYear()+'-'+pad(d.getMonth()+1);h+=`<option value="${v}"${i===0?' selected':''}>${d.getFullYear()} 年 ${d.getMonth()+1} 月</option>`}sel.innerHTML=h}
+function range(){const[y,m]=$('period').value.split('-').map(Number);return[ymd(new Date(y,m-2,21)),ymd(new Date(y,m-1,20))]}
+
+function render(){
+  const[a,b]=range();$('range').textContent=`結算區間 ${a} ～ ${b}`;
+  const es=st.es.filter(x=>x.d>=a&&x.d<=b).sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:x.s<y.s?-1:1);
+  const nights=es.filter(x=>x.n).length;
+  const hCo=(+st.sal||0)/240,hLaw=((+st.sal||0)+(st.inc?nights*(+st.na||0):0))/240;
+  const M=new Map();let co=0,law=0,ot=0,comp=0;const warns=[];
+  for(const x of es){const ty=dtype(x),w=worked(x);
+    for(const[l,r,h]of segs(ty,w,false)){const k=l+'|'+r,o=M.get(k)||{l,r,ch:0,lh:0};o.ch+=h;M.set(k,o);co+=r*h*hCo}
+    for(const[l,r,h]of segs(ty,w,true)){const k=l+'|'+r,o=M.get(k)||{l,r,ch:0,lh:0};o.lh+=h;M.set(k,o);law+=r*h*hLaw}
+    ot+=otH(ty,w);if(ty==='例假'){comp++;warns.push(`${x.d.slice(5)} 例假出勤：同週六、日都上班，違反七休一`)}
+    if(w>12)warns.push(`${x.d.slice(5)} 工時 ${hr(w)}h，超過單日 12h 上限`)}
+  const na=nights*(+st.na||0);co+=na;law+=na;
+  $('tCo').textContent='$'+money(co);$('tLaw').textContent='$'+money(law);
+  const df=Math.max(0,law-co);$('tDiff').textContent=df<0.5?'沒有少給':'$'+money(df);$('tDiff').className='num diff'+(df<0.5?' zero':'');
+  $('tOt').textContent=hr(ot)+' h';$('tNight').textContent=`${nights} 次 / ${comp} 天`;
+  if(ot>46)warns.unshift(`本期加班 ${hr(ot)}h，超過每月 46h（有勞資會議同意可到 54h，每 3 個月 138h）`);
+  $('warns').innerHTML=warns.map(w=>`<div class="warn">⚠ ${esc(w)}</div>`).join('');
+  const rows=[...M.values()];
+  $('bk').tBodies[0].innerHTML=rows.length?rows.map(o=>{const lc=o.lh*o.r*hLaw,cc=o.ch*o.r*hCo;return`<tr><td>${esc(o.l)}</td><td class="num">×${o.r}</td><td class="num">${hr(o.ch)}</td><td class="num">${money(cc)}</td><td class="num">${hr(o.lh)}</td><td class="num${lc-cc>0.5?' r':''}">${money(lc)}</td></tr>`}).join('')+(nights?`<tr><td>夜班加給</td><td class="num">${nights} 次</td><td></td><td class="num">${money(na)}</td><td></td><td class="num">${money(na)}</td></tr>`:''):'<tr><td colspan="6" class="mut">本期還沒有出勤紀錄</td></tr>';
+  $('rate').textContent=`時薪基準：公司 $${hCo.toFixed(2)}／法定 $${hLaw.toFixed(2)}（月薪 ÷ 240${st.inc?'，法定含夜班加給':''}）。紅字 = 法定比公司多。`;
+  $('ls').tBodies[0].innerHTML=es.length?es.map(x=>{const ty=dtype(x),w=worked(x),c=segs(ty,w,false).reduce((s,[,r,h])=>s+r*h*hCo,0)+(x.n?+st.na||0:0);
+    return`<tr><td>${esc(x.d.slice(5))}（${WD[parse(x.d).getDay()]}）</td><td class="num">${esc(x.s)}–${esc(x.e)}${x.n?' 🌙':''}</td><td class="num">${hr(w)}h</td><td>${esc(ty)}${x.t==='auto'?'':'＊'}</td><td class="num">${money(c)}</td><td><button type="button" data-ed="${x.id}">改</button> <button type="button" data-del="${x.id}">刪</button></td></tr>`}).join(''):'<tr><td colspan="6" class="mut">本期還沒有紀錄，從上面的表單加一天。</td></tr>';
+  $('sample').hidden=!st.sample;preview();advice(hCo)}
+
+function advice(h){const N=+st.na||0,u=(ty,w)=>segs(ty,w,false).reduce((s,[,r,x])=>s+r*x,0)*h;
+  const S=[['平日日班',  '平日',10.5,0],['平日夜班','平日',10.5,1],['休息日 8h','休息日',8,0],['休息日日班','休息日',10.5,0],['休息日 12h','休息日',12,0],['例假 4h＊','例假',4,0],['例假日班＊','例假',10.5,0],['例假 12h＊','例假',12,0],['國定／颱風 4h','國定假日',4,0],['國定／颱風日班','國定假日',10.5,0]]
+    .map(([l,t,w,n])=>{const v=u(t,w)+n*N+(t==='例假'?8*h:0);return{l:l+(n?' 🌙':''),w,v,p:v/w}});
+  const top=[...S].sort((a,b)=>b.p-a.p).slice(0,3).map(x=>x.l);
+  $('sc').tBodies[0].innerHTML=S.map(x=>`<tr><td>${esc(x.l)}</td><td class="num">${hr(x.w)}h</td><td class="num">$${money(x.v)}</td><td class="num${top.includes(x.l)?' best':''}">$${money(x.p)}</td></tr>`).join('');
+  const sat=u('休息日',12),lie=u('例假',12)+8*h,eq=N/(1.34*h||1);
+  const T=[
+   ['休息日是主力，越長越賺',`公司在休息日第 5 小時就給 ×2.67（法定要到第 9 小時）。休息日 12h 多拿 $${money(sat)}，第 5～12 小時每小時 $${money(2.67*h)}，是全表最高的邊際時薪。`],
+   ['六日連上也不虧，還多一天休',`週日變例假時，前 8h 算 8h，再加 1 天補休（≈ 8h 時薪），等於前 8h ×2，之後 ×2.67。例假 12h 連補休價值約 $${money(lie)}，休息日 12h 是 $${money(sat)}，只差 $${money(Math.abs(sat-lie))}，卻多一天能休。表中標＊的列已含補休價值。`],
+   ['避開臨時插一天夜班',`日班突然插一天夜班再回日班，生理時鐘來回翻，最傷身。夜班加給只有 $${money(N)}（約 ${hr(eq)} 小時的 ×1.34 加班），不值得為它打亂作息。加班優先排在週末日班。`],
+   ['真的要上夜班，算清楚是哪天',`整段班算開始那天：週六晚上開始的整段算休息日，週五晚上開始的就算大半落在週六也只算平日。被排到夜班時，用這頁確認倍率有沒有算對。`],
+   ['國定假日、颱風天：短班 CP 值最高',`前 8 小時保底給 8 小時：上 4 小時跟上 8 小時一樣多拿 $${money(8*h)}。第 9 小時起只剩 ×1.34／×1.67，跟平日一樣。`],
+   ['平日加班效率最低',`前 2 小時只有 ×1.34（每小時 $${money(1.34*h)}）。時數有限時，優先把加班留給休息日。`],
+   ['每月核對三件事','① 週日標成例假還是休息日，跟你同週週六有沒有上班一致嗎？② 休息日的 ×2.67 是不是從第 5 小時就開始算？③ 夜班加給次數對不對？'],
+   ['底線','單日超過 12h、每月加班超過 46h、六日連上都違反勞基法，罰的是公司；累積疲勞的代價則是你自己扛。這頁上方的警示就是在提醒這件事。']];
+  $('tips').innerHTML=T.map(([a,b])=>`<li><b>${esc(a)}</b>${esc(b)}</li>`).join('')}
+
+let editId=null,last=null;
+function preview(){const x={d:$('d').value,s:$('s').value,e:$('e').value,b:$('b').value,t:$('t').value};if(!x.d||!x.s||!x.e){$('pv').textContent='';return}
+  const ty=dtype(x),w=worked(x);$('pv').textContent=`→ ${ty}，實際工時 ${hr(w)}h`+(w>12?'（超過 12h）':'')}
+function autoNight(){const[sh,sm]=$('s').value.split(':').map(Number),[eh,em]=$('e').value.split(':').map(Number);$('n').checked=eh*60+em<=sh*60+sm}
+function resetForm(){editId=null;$('fTitle').textContent='新增一天';$('save').textContent='加入';$('cancel').hidden=true;const l=st.es.map(x=>x.d).sort().pop();$('d').value=l?add(l,1):ymd(new Date());preview()}
+
+$('f').addEventListener('submit',ev=>{ev.preventDefault();if(st.sample){st.es=[];st.sample=false}
+  const x={id:editId||Date.now(),d:$('d').value,s:$('s').value,e:$('e').value,b:+$('b').value||0,t:$('t').value,n:$('n').checked};
+  if(editId)st.es=st.es.map(y=>y.id===editId?x:y);else st.es.push(x);
+  const[a,b]=range();if(x.d<a||x.d>b){const d=parse(x.d);const m=d.getDate()>20?new Date(d.getFullYear(),d.getMonth()+1,1):d;const v=m.getFullYear()+'-'+pad(m.getMonth()+1);if([...$('period').options].some(o=>o.value===v))$('period').value=v}
+  save();resetForm();render()});
+$('cancel').onclick=resetForm;
+['d','b','t'].forEach(i=>$(i).addEventListener('input',preview));
+['s','e'].forEach(i=>$(i).addEventListener('input',()=>{autoNight();preview()}));
+$('period').onchange=render;
+$('ls').addEventListener('click',ev=>{const ed=ev.target.dataset.ed,dl=ev.target.dataset.del;
+  if(ed){const x=st.es.find(y=>y.id==ed);editId=x.id;for(const k of['d','s','e','b','t'])$(k).value=x[k];$('n').checked=x.n;$('fTitle').textContent='編輯 '+x.d;$('save').textContent='儲存';$('cancel').hidden=false;preview();$('f').scrollIntoView({behavior:'smooth',block:'start'})}
+  if(dl){last=st.es.find(y=>y.id==dl);st.es=st.es.filter(y=>y.id!=dl);$('undo').hidden=false;save();render()}});
+$('undo').onclick=()=>{if(last){st.es.push(last);last=null;$('undo').hidden=true;save();render()}};
+$('clr').onclick=()=>{st.es=[];st.sample=false;save();resetForm();render()};
+$('sal').value=st.sal;$('na').value=st.na;$('inc').checked=st.inc;$('hol').value=st.hol;
+$('sal').oninput=()=>{st.sal=+$('sal').value||0;save();render()};
+$('na').oninput=()=>{st.na=+$('na').value||0;save();render()};
+$('inc').onchange=()=>{st.inc=$('inc').checked;save();render()};
+$('holSave').onclick=()=>{st.hol=$('hol').value;save();render();$('holSave').textContent='已儲存';setTimeout(()=>$('holSave').textContent='儲存清單',1500)};
+periods();resetForm();render();
+}
+</script>
+</body>
+</html>
