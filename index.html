@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>加班薪資計算機</title>
-<meta name="claude:search" content="手機優先的加班費計算機，分成記錄、明細、建議、設定四個分頁。逐日輸入上下班時間與休息時數，自動判斷平日、休息日、例假、國定假日與颱風天，依倍率分列時數與金額，並和勞基法最低標準比較、標示超時警示。附各種班別的收益比較與加班建議，資料只存在本機瀏覽器。">
+<meta name="claude:search" content="手機優先的加班費計算機，分成記錄、明細、建議、設定四個分頁。逐日輸入上下班時間與休息時數，自動判斷平日、休息日、例假、國定假日與颱風天，依倍率分列時數與金額，方便核對薪資單。附各種班別的收益比較與加班建議，資料只存在本機瀏覽器。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -73,10 +73,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 6px;b
     <div class="read" aria-live="polite">
       <div class="mut" style="color:#9aa5ae">本期加班費 + 夜班加給</div>
       <div class="big num" id="tCo">$0</div>
-      <div class="kv"><span>法定最低</span><b class="num" id="tLaw">$0</b></div>
-      <div class="kv"><span>公司少給</span><b class="num diff" id="tDiff">—</b></div>
       <div class="kv"><span>加班時數 / 補休</span><b class="num" id="tOt">0</b></div>
-      <div id="warns"></div>
     </div>
 
     <form class="card form" id="f">
@@ -101,7 +98,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 6px;b
   <section id="detail" hidden>
     <div class="card">
       <h2>照倍率分列</h2>
-      <div class="scroll"><table id="bk"><thead><tr><th>項目</th><th>倍率</th><th>時數</th><th>公司</th><th>法定</th></tr></thead><tbody></tbody></table></div>
+      <div class="scroll"><table id="bk"><thead><tr><th>項目</th><th>倍率</th><th>時數</th><th>金額</th></tr></thead><tbody></tbody></table></div>
       <p class="mut" id="rate" style="margin-bottom:0"></p>
     </div>
   </section>
@@ -123,7 +120,6 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 6px;b
       <div class="form">
         <label>月薪（本薪 + 伙食）<input type="number" id="sal" inputmode="numeric" min="0" step="1"></label>
         <label>夜班加給（每次）<input type="number" id="na" inputmode="numeric" min="0" step="1"></label>
-        <label class="chk full"><input type="checkbox" id="inc">法定欄把夜班加給算入時薪</label>
       </div>
       <details><summary>國定假日清單</summary>
         <p class="mut">一行一天，只放實際放假的平日（含補假）。依人事總處 115、116 年行事曆。</p>
@@ -131,14 +127,14 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 6px;b
         <button type="button" id="holSave" style="margin-top:8px">儲存清單</button>
       </details>
       <details><summary>計算規則</summary>
-        <div class="scroll"><table><thead><tr><th>類型</th><th>公司</th><th>法定</th></tr></thead><tbody>
-          <tr><td>平日</td><td>8h 後 2h ×1.34，再來 ×1.67</td><td>同左</td></tr>
-          <tr><td>休息日</td><td>2h ×1.34、2h ×1.67、之後 ×2.67</td><td>2h ×1.34、6h ×1.67、之後 ×2.67</td></tr>
-          <tr><td>例假</td><td>8h 內算 8h、之後 ×2.67、補休 1 天</td><td>8h 內加倍、之後 ×2</td></tr>
-          <tr><td>國定假日</td><td>8h 內算 8h、之後 ×1.34／×1.67</td><td>同左</td></tr>
-          <tr><td>颱風天</td><td>同國定假日、無補休</td><td>依平日</td></tr>
+        <div class="scroll"><table><thead><tr><th>類型</th><th>規則</th></tr></thead><tbody>
+          <tr><td>平日</td><td>8h 後 2h ×1.34，再來 ×1.67</td></tr>
+          <tr><td>休息日</td><td>2h ×1.34、2h ×1.67、之後 ×2.67</td></tr>
+          <tr><td>例假</td><td>8h 內算 8h、之後 ×2.67、補休 1 天</td></tr>
+          <tr><td>國定假日</td><td>8h 內算 8h、之後 ×1.34／×1.67</td></tr>
+          <tr><td>颱風天</td><td>同國定假日、無補休</td></tr>
         </tbody></table></div>
-        <p class="mut">週六 = 休息日；週日在同週（一到日）週六也上班時 = 例假，否則 = 休息日。整段班算開始那天。時薪 = 月薪 ÷ 240。結算區間為上月 21 日到本月 20 日。這不是法律意見，有疑問請打 1955。</p>
+        <p class="mut">週六 = 休息日；週日在同週（一到日）週六也上班時 = 例假，否則 = 休息日。整段班算開始那天。時薪 = 月薪 ÷ 240。結算區間為上月 21 日到本月 20 日。</p>
       </details>
       <p class="mut" style="margin-bottom:0">資料只存在這支手機的瀏覽器裡，不會上傳。</p>
     </div>
@@ -208,11 +204,10 @@ function dtype(x){if(x.t!=='auto')return x.t;const w=parse(x.d).getDay();
   if(w===6)return'休息日';
   if(w===0)return st.es.some(y=>y.d===add(x.d,-1))?'例假':'休息日';
   return hols()[x.d]?'國定假日':'平日'}
-function segs(type,w,law){const s=[],p=(l,r,h)=>{if(h>1e-9)s.push([l,r,h])},ot=Math.max(0,w-8),cl=(v,a)=>Math.min(a,Math.max(0,v));
-  if(type==='颱風天'&&law)type='平日';
+function segs(type,w){const s=[],p=(l,r,h)=>{if(h>1e-9)s.push([l,r,h])},ot=Math.max(0,w-8),cl=(v,a)=>Math.min(a,Math.max(0,v));
   if(type==='平日'){p('平日加班',1.34,Math.min(2,ot));p('平日加班',1.67,ot-2)}
-  else if(type==='休息日'){p('休息日',1.34,Math.min(2,w));if(law){p('休息日',1.67,cl(w-2,6));p('休息日',2.67,w-8)}else{p('休息日',1.67,cl(w-2,2));p('休息日',2.67,w-4)}}
-  else if(type==='例假'){if(w>0)p('例假 8h內',1,8);p('例假 8h後',law?2:2.67,ot)}
+  else if(type==='休息日'){p('休息日',1.34,Math.min(2,w));p('休息日',1.67,cl(w-2,2));p('休息日',2.67,w-4)}
+  else if(type==='例假'){if(w>0)p('例假 8h內',1,8);p('例假 8h後',2.67,ot)}
   else{if(w>0)p(type+' 8h內',1,8);p(type+'加班',1.34,Math.min(2,ot));p(type+'加班',1.67,ot-2)}
   return s}
 const otH=(type,w)=>type==='休息日'?w:type==='例假'?0:Math.max(0,w-8);
@@ -225,41 +220,34 @@ function render(){
   const[a,b]=range();$('range').textContent=`結算區間 ${a.replace(/-/g,'/')} ～ ${b.replace(/-/g,'/')}`;
   const es=st.es.filter(x=>x.d>=a&&x.d<=b).sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:x.s<y.s?-1:1);
   const nights=es.filter(x=>x.n).length,N=+st.na||0;
-  const hCo=(+st.sal||0)/240,hLaw=((+st.sal||0)+(st.inc?nights*N:0))/240;
-  const M=new Map();let co=0,law=0,ot=0,comp=0;const warns=[];
+  const hCo=(+st.sal||0)/240;
+  const M=new Map();let co=0,ot=0,comp=0;
   for(const x of es){const ty=dtype(x),w=worked(x);
-    for(const[l,r,h]of segs(ty,w,false)){const k=l+'|'+r,o=M.get(k)||{l,r,ch:0,lh:0};o.ch+=h;M.set(k,o);co+=r*h*hCo}
-    for(const[l,r,h]of segs(ty,w,true)){const k=l+'|'+r,o=M.get(k)||{l,r,ch:0,lh:0};o.lh+=h;M.set(k,o);law+=r*h*hLaw}
-    ot+=otH(ty,w);if(ty==='例假'){comp++;warns.push(`${x.d.slice(5)} 六日連上，違反七休一`)}
-    if(w>12)warns.push(`${x.d.slice(5)} 工時 ${hr(w)}h，超過單日 12h`)}
-  const na=nights*N;co+=na;law+=na;
-  if(ot>46)warns.unshift(`本期加班 ${hr(ot)}h，超過每月 46h 上限`);
-  $('tCo').textContent='$'+money(co);$('tLaw').textContent='$'+money(law);
-  const df=law-co;$('tDiff').textContent=df<0.5?'沒有少給':'$'+money(df);$('tDiff').className='num diff'+(df<0.5?' zero':'');
+    for(const[l,r,h]of segs(ty,w)){const k=l+'|'+r,o=M.get(k)||{l,r,ch:0};o.ch+=h;M.set(k,o);co+=r*h*hCo}
+    ot+=otH(ty,w);if(ty==='例假')comp++}
+  const na=nights*N;co+=na;
+  $('tCo').textContent='$'+money(co);
   $('tOt').textContent=`${hr(ot)} h / ${comp} 天`;
-  $('warns').innerHTML=warns.map(w=>`<div class="warn">⚠ ${esc(w)}</div>`).join('');
   const rows=[...M.values()];
-  $('bk').tBodies[0].innerHTML=rows.length?rows.map(o=>{const cc=o.ch*o.r*hCo,lc=o.lh*o.r*hLaw;const h=Math.abs(o.ch-o.lh)<1e-9?hr(o.ch):`${hr(o.ch)}／${hr(o.lh)}`;
-    return`<tr><td>${esc(o.l)}</td><td class="num">×${o.r}</td><td class="num">${h}</td><td class="num">${money(cc)}</td><td class="num${lc-cc>0.5?' best':''}">${money(lc)}</td></tr>`}).join('')+(nights?`<tr><td>夜班加給</td><td class="num">${nights} 次</td><td></td><td class="num">${money(na)}</td><td class="num">${money(na)}</td></tr>`:''):'<tr><td colspan="5" class="mut">本期還沒有紀錄</td></tr>';
-  $('rate').textContent=`時薪：公司 $${hCo.toFixed(2)}／法定 $${hLaw.toFixed(2)}。時數兩欄不同時寫成「公司／法定」，紅字 = 法定比公司多。`;
-  $('ls').innerHTML=es.length?es.map(x=>{const ty=dtype(x),w=worked(x),c=segs(ty,w,false).reduce((s,[,r,h])=>s+r*h*hCo,0)+(x.n?N:0);
+  $('bk').tBodies[0].innerHTML=rows.length?rows.map(o=>`<tr><td>${esc(o.l)}</td><td class="num">×${o.r}</td><td class="num">${hr(o.ch)}</td><td class="num">${money(o.ch*o.r*hCo)}</td></tr>`).join('')+(nights?`<tr><td>夜班加給</td><td class="num">${nights} 次</td><td></td><td class="num">${money(na)}</td></tr>`:'')+`<tr><td><b>合計</b></td><td></td><td></td><td class="num"><b>${money(co)}</b></td></tr>`:'<tr><td colspan="4" class="mut">本期還沒有紀錄</td></tr>';
+  $('rate').textContent=`時薪 $${hCo.toFixed(2)}（月薪 ÷ 240）`;
+  $('ls').innerHTML=es.length?es.map(x=>{const ty=dtype(x),w=worked(x),c=segs(ty,w).reduce((s,[,r,h])=>s+r*h*hCo,0)+(x.n?N:0);
     return`<div class="ent"><div><b>${esc(x.d.slice(5).replace('-','/'))}（${WD[parse(x.d).getDay()]}）</b> · ${esc(ty)}${x.t==='auto'?'':'＊'}${x.n?' · 夜班':''}<div class="sub num">${esc(x.s)}–${esc(x.e)}　工時 ${hr(w)}h</div></div><div class="amt num">$${money(c)}</div><div class="ops"><button type="button" data-ed="${x.id}">編輯</button><button type="button" data-del="${x.id}">刪除</button></div></div>`}).join(''):'<p class="mut">本期還沒有紀錄。</p>';
   $('sample').hidden=!st.sample;preview();advice(hCo)}
 
-function advice(h){const N=+st.na||0,u=(ty,w)=>segs(ty,w,false).reduce((s,[,r,x])=>s+r*x,0)*h;
+function advice(h){const N=+st.na||0,u=(ty,w)=>segs(ty,w).reduce((s,[,r,x])=>s+r*x,0)*h;
   const S=[['平日日班','平日',10.5,0],['平日夜班','平日',10.5,1],['休息日 8h','休息日',8,0],['休息日日班','休息日',10.5,0],['休息日 12h','休息日',12,0],['例假 4h＊','例假',4,0],['例假日班＊','例假',10.5,0],['例假 12h＊','例假',12,0],['國定／颱風 4h','國定假日',4,0],['國定／颱風日班','國定假日',10.5,0]]
     .map(([l,t,w,n])=>{const v=u(t,w)+n*N+(t==='例假'?8*h:0);return{l,w,v,p:v/w}});
   const top=[...S].sort((a,b)=>b.p-a.p).slice(0,3).map(x=>x.l);
   $('sc').tBodies[0].innerHTML=S.map(x=>`<tr><td>${esc(x.l)}</td><td class="num">${hr(x.w)}h</td><td class="num">$${money(x.v)}</td><td class="num${top.includes(x.l)?' best':''}">$${money(x.p)}</td></tr>`).join('');
   const sat=u('休息日',12),lie=u('例假',12)+8*h,eq=N/(1.34*h||1);
   const T=[
-   ['休息日是主力，越長越賺',`休息日第 5 小時起就給 ×2.67（法定要到第 9 小時）。12h 多拿 $${money(sat)}，第 5～12 小時每小時 $${money(2.67*h)}。`],
+   ['休息日是主力，越長越賺',`休息日第 5 小時起就給 ×2.67。12h 多拿 $${money(sat)}，第 5～12 小時每小時 $${money(2.67*h)}。`],
    ['六日連上也不虧，還多一天休',`例假前 8h 加上補休等於 ×2，之後 ×2.67。例假 12h 含補休約 $${money(lie)}，跟休息日 12h 只差 $${money(Math.abs(sat-lie))}，卻多一天假。`],
    ['避開臨時插一天夜班',`日班中間突然插一天夜班再回日班，作息來回翻最傷身。加給只有 $${money(N)}（約 ${hr(eq)} 小時的 ×1.34 加班），加班優先排週末日班。`],
    ['國定假日、颱風天：短班最划算',`前 8h 保底給 8h：上 4h 也多拿 $${money(8*h)}。第 9h 起只剩 ×1.34／×1.67。`],
    ['平日加班效率最低',`前 2h 只有 ×1.34（每小時 $${money(1.34*h)}），時數有限就留給休息日。`],
-   ['每月核對三件事','週日被算成例假還是休息日？休息日 ×2.67 是否從第 5h 開始？夜班次數對不對？'],
-   ['底線','單日超過 12h、每月加班超過 46h、六日連上都違反勞基法，罰的是公司，但累積疲勞的代價是你自己扛。']];
+   ['每月核對三件事','週日被算成例假還是休息日？休息日 ×2.67 是否從第 5h 開始？夜班次數對不對？']];
   $('tipl').innerHTML=T.map(([a,b])=>`<li><b>${esc(a)}</b>${esc(b)}</li>`).join('')}
 
 let editId=null,last=null;
@@ -281,10 +269,9 @@ $('ls').addEventListener('click',ev=>{const ed=ev.target.dataset.ed,dl=ev.target
   if(ed){const x=st.es.find(y=>y.id==ed);editId=x.id;for(const k of['d','s','e','b','t'])$(k).value=x[k];$('n').checked=x.n;$('fTitle').textContent='編輯 '+x.d.slice(5).replace('-','/');$('save').textContent='儲存';$('cancel').hidden=false;preview();$('f').scrollIntoView({behavior:'smooth',block:'start'})}
   if(dl){last=st.es.find(y=>y.id==dl);st.es=st.es.filter(y=>y.id!=dl);$('undo').hidden=false;save();render()}});
 $('undo').onclick=()=>{if(last){st.es.push(last);last=null;$('undo').hidden=true;save();render()}};
-$('sal').value=st.sal;$('na').value=st.na;$('inc').checked=st.inc;$('hol').value=st.hol;
+$('sal').value=st.sal;$('na').value=st.na;$('hol').value=st.hol;
 $('sal').oninput=()=>{st.sal=+$('sal').value||0;save();render()};
 $('na').oninput=()=>{st.na=+$('na').value||0;save();render()};
-$('inc').onchange=()=>{st.inc=$('inc').checked;save();render()};
 $('holSave').onclick=()=>{st.hol=$('hol').value;save();render();$('holSave').textContent='已儲存';setTimeout(()=>$('holSave').textContent='儲存清單',1500)};
 
 const TABS=['record','detail','tips','settings'];
