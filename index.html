@@ -83,10 +83,10 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 6px;b
     <form class="card form" id="f">
       <h2 class="full" id="fTitle" style="margin:0">新增加班</h2>
       <label>開始日期<input type="date" id="d" required></label>
-      <label>開始時間<input type="time" id="s" value="17:30" required></label>
+      <label>開始時間<select id="s" required></select></label>
       <label>結束日期<input type="date" id="d2" required></label>
-      <label>結束時間<input type="time" id="e" value="20:00" required></label>
-      <label>扣休息（小時）<input type="number" id="b" step="0.25" min="0" value="0" inputmode="decimal"></label>
+      <label>結束時間<select id="e" required></select></label>
+      <label>扣休息（小時）<select id="b"></select></label>
       <label>日期類型<select id="t"><option value="auto">自動判斷</option><option>平日</option><option>休息日</option><option>例假</option><option>國定假日</option><option>颱風天</option></select></label>
       <label class="chk full"><input type="checkbox" id="n">這天是夜班（+加給）</label>
       <div class="full mut" id="pv"></div>
@@ -265,19 +265,29 @@ let editId=null,last=null;
 const formX=()=>({d:$('d').value,s:$('s').value,ed:$('d2').value,e:$('e').value,b:$('b').value,t:$('t').value});
 function preview(){const x=formX();if(!x.d||!x.s||!x.e||!x.ed){$('pv').textContent='';return}
   $('pv').textContent=span(x)<=0?'⚠ 結束要晚於開始':`→ ${dtype(x)}，加班 ${hr(worked(x))}h`+(x.ed!==x.d?'（跨天，算在開始那天）':'')}
-function resetForm(){editId=null;$('fTitle').textContent='新增加班';$('save').textContent='加入';$('cancel').hidden=true;const l=st.es.map(x=>x.d).sort().pop();$('d').value=l?add(l,1):ymd(new Date());$('d2').value=$('d').value;preview()}
+// 半小時一格、24 小時制；舊紀錄若不是整點或半點，臨時補一個選項
+const TIMES=Array.from({length:48},(_,i)=>pad(i>>1)+':'+(i%2?'30':'00'));
+$('s').innerHTML=$('e').innerHTML=TIMES.map(t=>`<option>${t}</option>`).join('');
+$('b').innerHTML=Array.from({length:9},(_,i)=>`<option value="${i/2}">${i/2}</option>`).join('');
+function setSel(id,v){const s=$(id);v=String(v);if(![...s.options].some(o=>o.value===v))s.add(new Option(v,v));s.value=v}
+setSel('s','17:30');setSel('e','20:00');setSel('b','0');
+function endEdit(){editId=null;$('fTitle').textContent='新增加班';$('save').textContent='加入';$('cancel').hidden=true;preview()}
+function resetForm(){$('d').value=$('d2').value=ymd(new Date());endEdit()}
+// 結束時間早於開始時間 → 結束日期自動變隔天，反之改回同一天
+function autoEnd(){const d=$('d').value;if(!d)return;const nx=add(d,1);if($('e').value<=$('s').value){if($('d2').value===d)$('d2').value=nx}else if($('d2').value===nx)$('d2').value=d}
 
 $('f').addEventListener('submit',ev=>{ev.preventDefault();const f=formX();if(span(f)<=0){preview();return}const x={id:editId||Date.now(),d:f.d,s:f.s,ed:f.ed,e:f.e,b:+f.b||0,t:f.t,n:$('n').checked};
   if(editId)st.es=st.es.map(y=>y.id===editId?x:y);else st.es.push(x);
   const v=curPeriod(parse(x.d));if([...$('period').options].some(o=>o.value===v))$('period').value=v;
-  save();resetForm();render()});
-$('cancel').onclick=resetForm;
+  save();endEdit();render()});
+$('cancel').onclick=endEdit;
 ['d','b','t'].forEach(i=>$(i).addEventListener('input',preview));
-['s','e','d2'].forEach(i=>$(i).addEventListener('input',preview));
-$('d').addEventListener('change',()=>{if(!$('d2').value||$('d2').value<$('d').value)$('d2').value=$('d').value;preview()});
+['s','e'].forEach(i=>$(i).addEventListener('change',()=>{autoEnd();preview()}));
+$('d2').addEventListener('input',preview);
+$('d').addEventListener('change',()=>{$('d2').value=$('d').value;autoEnd();preview()});
 $('period').onchange=render;
 $('ls').addEventListener('click',ev=>{const ed=ev.target.dataset.ed,dl=ev.target.dataset.del;
-  if(ed){const x=st.es.find(y=>y.id==ed);editId=x.id;for(const k of['d','s','e','t'])$(k).value=x[k];$('d2').value=endD(x);$('b').value=x.b||0;$('n').checked=!!x.n;$('fTitle').textContent='編輯 '+x.d.slice(5).replace('-','/');$('save').textContent='儲存';$('cancel').hidden=false;preview();$('f').scrollIntoView({behavior:'smooth',block:'start'})}
+  if(ed){const x=st.es.find(y=>y.id==ed);editId=x.id;$('d').value=x.d;$('t').value=x.t;setSel('s',x.s);setSel('e',x.e);setSel('b',x.b||0);$('d2').value=endD(x);$('n').checked=!!x.n;$('fTitle').textContent='編輯 '+x.d.slice(5).replace('-','/');$('save').textContent='儲存';$('cancel').hidden=false;preview();$('f').scrollIntoView({behavior:'smooth',block:'start'})}
   if(dl){last=st.es.find(y=>y.id==dl);st.es=st.es.filter(y=>y.id!=dl);$('undo').hidden=false;save();render()}});
 $('undo').onclick=()=>{if(last){st.es.push(last);last=null;$('undo').hidden=true;save();render()}};
 $('sal').value=st.sal||'';$('na').value=st.na;$('hol').value=st.hol;
@@ -291,8 +301,8 @@ function route(){const h=location.hash.slice(1),cur=TABS.includes(h)?h:'record';
   for(const a of document.querySelectorAll('.tabs a'))a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+cur)}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 
-const VER='1.7',VDATE='2026-12-13';
-const LOG=[['1.7','12/13','開始、結束都能選日期，支援跨天加班'],['1.6','12/13','修正休息日倍率：前 2h ×1.34、再 6h ×1.67、之後 ×2.67'],['1.5','12/13','加回扣休息欄位'],['1.4','12/13','拿掉扣休息欄位'],['1.3','12/13','只算填入的加班時段；同一天多筆合併累計倍率；新增版本檢查'],['1.2','12/11','離線可用、桌面圖示'],['1.1','12/11','改成分頁、拿掉範例資料']];
+const VER='1.8',VDATE='2026-12-13';
+const LOG=[['1.8','12/13','時間改成 24 小時制、半小時一格；加入後保留日期時間；結束早於開始自動跨到隔天'],['1.7','12/13','開始、結束都能選日期，支援跨天加班'],['1.6','12/13','修正休息日倍率：前 2h ×1.34、再 6h ×1.67、之後 ×2.67'],['1.5','12/13','加回扣休息欄位'],['1.4','12/13','拿掉扣休息欄位'],['1.3','12/13','只算填入的加班時段；同一天多筆合併累計倍率；新增版本檢查'],['1.2','12/11','離線可用、桌面圖示'],['1.1','12/11','改成分頁、拿掉範例資料']];
 $('verNow').textContent=`v${VER}（${VDATE.replace(/-/g,'/')}）`;
 $('verLog').innerHTML=LOG.map(([v,d,t])=>`<li>v${v}（${d}）${esc(t)}</li>`).join('');
 let newer=null;
