@@ -1,5 +1,5 @@
 // 離線快取：先用快取秒開，同時在背景抓新版，下次打開就是最新
-const C = 'ot-v3';
+const C = 'ot-v4';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

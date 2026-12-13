@@ -85,8 +85,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 6px;b
       <label class="full">日期<input type="date" id="d" required></label>
       <label>加班開始<input type="time" id="s" value="17:30" required></label>
       <label>加班結束<input type="time" id="e" value="20:00" required></label>
-      <label>扣休息（小時）<input type="number" id="b" step="0.25" min="0" value="0" inputmode="decimal"></label>
-      <label>日期類型<select id="t"><option value="auto">自動判斷</option><option>平日</option><option>休息日</option><option>例假</option><option>國定假日</option><option>颱風天</option></select></label>
+      <label class="full">日期類型<select id="t"><option value="auto">自動判斷</option><option>平日</option><option>休息日</option><option>例假</option><option>國定假日</option><option>颱風天</option></select></label>
       <label class="chk full"><input type="checkbox" id="n">這天是夜班（+加給）</label>
       <div class="full mut" id="pv"></div>
       <div class="full acts"><button class="pri" type="submit" id="save">加入</button><button type="button" id="cancel" hidden>取消</button></div>
@@ -203,7 +202,7 @@ if(st.sample){st.es=[];st.sample=false}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
 const hols=()=>{const m={};for(const l of st.hol.split('\n')){const x=l.trim().match(/^(\d{4}-\d{2}-\d{2})\s*(.*)$/);if(x)m[x[1]]=x[2]||'國定假日'}return m};
 
-function worked(x){const[sh,sm]=x.s.split(':').map(Number),[eh,em]=x.e.split(':').map(Number);let m=eh*60+em-(sh*60+sm);if(m<=0)m+=1440;return Math.max(0,m/60-(+x.b||0))}
+function worked(x){const[sh,sm]=x.s.split(':').map(Number),[eh,em]=x.e.split(':').map(Number);let m=eh*60+em-(sh*60+sm);if(m<=0)m+=1440;return m/60}
 function dtype(x){if(x.t!=='auto')return x.t;const w=parse(x.d).getDay();
   if(w===6)return'休息日';
   if(w===0)return st.es.some(y=>y.d===add(x.d,-1))?'例假':'休息日';
@@ -258,20 +257,20 @@ function advice(h){const demo=!h;if(demo)h=150;$('scNote').textContent=demo?'還
   $('tipl').innerHTML=T.map(([a,b])=>`<li><b>${esc(a)}</b>${esc(b)}</li>`).join('')}
 
 let editId=null,last=null;
-function preview(){const x={d:$('d').value,s:$('s').value,e:$('e').value,b:$('b').value,t:$('t').value};if(!x.d||!x.s||!x.e){$('pv').textContent='';return}
+function preview(){const x={d:$('d').value,s:$('s').value,e:$('e').value,t:$('t').value};if(!x.d||!x.s||!x.e){$('pv').textContent='';return}
   $('pv').textContent=`→ ${dtype(x)}，加班 ${hr(worked(x))}h`}
 function resetForm(){editId=null;$('fTitle').textContent='新增加班';$('save').textContent='加入';$('cancel').hidden=true;const l=st.es.map(x=>x.d).sort().pop();$('d').value=l?add(l,1):ymd(new Date());preview()}
 
-$('f').addEventListener('submit',ev=>{ev.preventDefault();const x={id:editId||Date.now(),d:$('d').value,s:$('s').value,e:$('e').value,b:+$('b').value||0,t:$('t').value,n:$('n').checked};
+$('f').addEventListener('submit',ev=>{ev.preventDefault();const x={id:editId||Date.now(),d:$('d').value,s:$('s').value,e:$('e').value,t:$('t').value,n:$('n').checked};
   if(editId)st.es=st.es.map(y=>y.id===editId?x:y);else st.es.push(x);
   const v=curPeriod(parse(x.d));if([...$('period').options].some(o=>o.value===v))$('period').value=v;
   save();resetForm();render()});
 $('cancel').onclick=resetForm;
-['d','b','t'].forEach(i=>$(i).addEventListener('input',preview));
+['d','t'].forEach(i=>$(i).addEventListener('input',preview));
 ['s','e'].forEach(i=>$(i).addEventListener('input',preview));
 $('period').onchange=render;
 $('ls').addEventListener('click',ev=>{const ed=ev.target.dataset.ed,dl=ev.target.dataset.del;
-  if(ed){const x=st.es.find(y=>y.id==ed);editId=x.id;for(const k of['d','s','e','b','t'])$(k).value=x[k];$('n').checked=!!x.n;$('fTitle').textContent='編輯 '+x.d.slice(5).replace('-','/');$('save').textContent='儲存';$('cancel').hidden=false;preview();$('f').scrollIntoView({behavior:'smooth',block:'start'})}
+  if(ed){const x=st.es.find(y=>y.id==ed);editId=x.id;for(const k of['d','s','e','t'])$(k).value=x[k];$('n').checked=!!x.n;$('fTitle').textContent='編輯 '+x.d.slice(5).replace('-','/');$('save').textContent='儲存';$('cancel').hidden=false;preview();$('f').scrollIntoView({behavior:'smooth',block:'start'})}
   if(dl){last=st.es.find(y=>y.id==dl);st.es=st.es.filter(y=>y.id!=dl);$('undo').hidden=false;save();render()}});
 $('undo').onclick=()=>{if(last){st.es.push(last);last=null;$('undo').hidden=true;save();render()}};
 $('sal').value=st.sal||'';$('na').value=st.na;$('hol').value=st.hol;
@@ -285,8 +284,8 @@ function route(){const h=location.hash.slice(1),cur=TABS.includes(h)?h:'record';
   for(const a of document.querySelectorAll('.tabs a'))a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+cur)}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 
-const VER='1.3',VDATE='2026-12-13';
-const LOG=[['1.3','12/13','只算填入的加班時段；同一天多筆合併累計倍率；新增版本檢查'],['1.2','12/11','離線可用、桌面圖示'],['1.1','12/11','改成分頁、拿掉範例資料']];
+const VER='1.4',VDATE='2026-12-13';
+const LOG=[['1.4','12/13','拿掉扣休息欄位'],['1.3','12/13','只算填入的加班時段；同一天多筆合併累計倍率；新增版本檢查'],['1.2','12/11','離線可用、桌面圖示'],['1.1','12/11','改成分頁、拿掉範例資料']];
 $('verNow').textContent=`v${VER}（${VDATE.replace(/-/g,'/')}）`;
 $('verLog').innerHTML=LOG.map(([v,d,t])=>`<li>v${v}（${d}）${esc(t)}</li>`).join('');
 let newer=null;
