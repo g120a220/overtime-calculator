@@ -96,6 +96,8 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 6px;b
     <div class="card">
       <div class="acts" style="justify-content:space-between"><h2 style="margin:0">本期加班</h2><button type="button" id="undo" hidden>復原刪除</button></div>
       <div id="ls"></div>
+      <div class="acts" style="margin-top:12px"><button type="button" class="pri" id="xDl">匯出報加班表</button><button type="button" id="xSh" hidden>分享</button></div>
+      <p class="mut" id="xMsg" style="margin:8px 0 0">匯出本期的加班，欄位照公司報加班表；工號、姓名等在「設定」填一次就好。</p>
     </div>
   </section>
 
@@ -124,6 +126,14 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 6px;b
       <div class="form">
         <label>月薪（本薪 + 伙食）<input type="number" id="sal" placeholder="例如 36000" inputmode="numeric" min="0" step="1"></label>
         <label>夜班加給（每次）<input type="number" id="na" inputmode="numeric" min="0" step="1"></label>
+      </div>
+      <h2 style="margin-top:20px">報加班表資料</h2>
+      <div class="form" id="xf">
+        <label>工號<input id="xId" inputmode="numeric" autocomplete="off"></label>
+        <label>姓名<input id="xNm" autocomplete="off"></label>
+        <label>部門<input id="xDp" autocomplete="off" placeholder="例如 TPR2"></label>
+        <label>申請類別<select id="xCt"><option>A-计费</option><option>B-补休</option><option>C-其他</option></select></label>
+        <label class="full">加班說明（每筆都用這個）<input id="xDs" autocomplete="off" placeholder="例如 P2 測試"></label>
       </div>
       <details><summary>國定假日清單</summary>
         <p class="mut">一行一天，只放實際放假的平日（含補假）。依人事總處 115、116 年行事曆。</p>
@@ -301,8 +311,47 @@ function route(){const h=location.hash.slice(1),cur=TABS.includes(h)?h:'record';
   for(const a of document.querySelectorAll('.tabs a'))a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+cur)}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 
-const VER='1.8',VDATE='2026-12-13';
-const LOG=[['1.8','12/13','時間改成 24 小時制、半小時一格；加入後保留日期時間；結束早於開始自動跨到隔天'],['1.7','12/13','開始、結束都能選日期，支援跨天加班'],['1.6','12/13','修正休息日倍率：前 2h ×1.34、再 6h ×1.67、之後 ×2.67'],['1.5','12/13','加回扣休息欄位'],['1.4','12/13','拿掉扣休息欄位'],['1.3','12/13','只算填入的加班時段；同一天多筆合併累計倍率；新增版本檢查'],['1.2','12/11','離線可用、桌面圖示'],['1.1','12/11','改成分頁、拿掉範例資料']];
+// ── 匯出報加班表：自己組 xlsx（不靠外部套件，離線也能用）──
+const XK={xId:'id',xNm:'nm',xDp:'dp',xCt:'ct',xDs:'ds'};
+st.x=Object.assign({id:'',nm:'',dp:'',ct:'A-计费',ds:''},st.x||{});
+for(const[el,k]of Object.entries(XK)){$(el).value=st.x[k];$(el).addEventListener('input',()=>{st.x[k]=$(el).value.trim();save()})}
+const xe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtDT=(d,t)=>{const[y,m,dd]=d.split('-').map(Number);return`${y}/${m}/${dd} ${t}:00`};
+function crcT(){const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t}
+const CT=crcT(),crc=b=>{let c=~0;for(const x of b)c=CT[(c^x)&255]^(c>>>8);return(~c)>>>0};
+function zip(files){const en=new TextEncoder(),parts=[],cd=[];let off=0;
+  for(const[name,str]of files){const n=en.encode(name),d=en.encode(str),c=crc(d);
+    const l=new DataView(new ArrayBuffer(30));l.setUint32(0,0x04034b50,true);l.setUint16(4,20,true);l.setUint16(12,0x21,true);l.setUint32(14,c,true);l.setUint32(18,d.length,true);l.setUint32(22,d.length,true);l.setUint16(26,n.length,true);
+    parts.push(l,n,d);
+    const g=new DataView(new ArrayBuffer(46));g.setUint32(0,0x02014b50,true);g.setUint16(4,20,true);g.setUint16(6,20,true);g.setUint16(14,0x21,true);g.setUint32(16,c,true);g.setUint32(20,d.length,true);g.setUint32(24,d.length,true);g.setUint16(28,n.length,true);g.setUint32(42,off,true);
+    cd.push(g,n);off+=30+n.length+d.length}
+  const sz=cd.reduce((s,x)=>s+x.byteLength,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,sz,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cd,e],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+function xlsx(rows,widths){const L='ABCDEFGHIJ';
+  const cell=(v,r,i)=>typeof v==='number'?`<c r="${L[i]}${r}"><v>${v}</v></c>`:`<c r="${L[i]}${r}" t="inlineStr"><is><t>${xe(v)}</t></is></c>`;
+  const sd=rows.map((row,ri)=>`<row r="${ri+1}">${row.map((v,i)=>v===''?'':cell(v,ri+1,i)).join('')}</row>`).join('');
+  const M='http://schemas.openxmlformats.org/',X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  return zip([
+    ['[Content_Types].xml',X+`<Types xmlns="${M}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ['_rels/.rels',X+`<Relationships xmlns="${M}package/2006/relationships"><Relationship Id="rId1" Type="${M}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',X+`<workbook xmlns="${M}spreadsheetml/2006/main" xmlns:r="${M}officeDocument/2006/relationships"><sheets><sheet name="報加班" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',X+`<Relationships xmlns="${M}package/2006/relationships"><Relationship Id="rId1" Type="${M}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${M}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml',X+`<styleSheet xmlns="${M}spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ['xl/worksheets/sheet1.xml',X+`<worksheet xmlns="${M}spreadsheetml/2006/main"><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${sd}</sheetData></worksheet>`]])}
+function buildX(){const x=st.x;if(!x.id||!x.nm||!x.dp){$('xMsg').textContent='先到「設定 → 報加班表資料」填工號、姓名、部門。';location.hash='#settings';return null}
+  const[a,b]=range();const es=st.es.filter(e=>e.d>=a&&e.d<=b).sort((p,q)=>(p.d+p.s<q.d+q.s?-1:1));
+  if(!es.length){$('xMsg').textContent='本期還沒有加班可以匯出。';return null}
+  const rows=[['工号','姓名','部门','加班开始时间','加班结束时间','加班时数','加班說明','备注','申请类别'],
+    ...es.map(e=>[x.id,x.nm,x.dp,fmtDT(e.d,e.s),fmtDT(endD(e),e.e),+worked(e).toFixed(2),x.ds,'',x.ct])];
+  const tot=es.reduce((s,e)=>s+worked(e),0);
+  return{blob:xlsx(rows,[10,9,8,20,20,10,12,10,11]),name:`報加班_${x.nm}_${$('period').value}期.xlsx`,n:es.length,tot}}
+$('xDl').onclick=()=>{const r=buildX();if(!r)return;const u=URL.createObjectURL(r.blob),a=document.createElement('a');a.href=u;a.download=r.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);$('xMsg').textContent=`已匯出 ${r.n} 筆，共 ${hr(r.tot)} 小時。`};
+try{if(navigator.canShare&&navigator.canShare({files:[new File([''],'t.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})]}))$('xSh').hidden=false}catch(e){}
+$('xSh').onclick=async()=>{const r=buildX();if(!r)return;try{await navigator.share({files:[new File([r.blob],r.name,{type:r.blob.type})],title:r.name});$('xMsg').textContent=`已分享 ${r.n} 筆，共 ${hr(r.tot)} 小時。`}catch(e){if(e.name!=='AbortError')$('xMsg').textContent='這支手機不支援直接分享，請改用「匯出報加班表」。'}};
+
+const VER='1.9',VDATE='2026-12-15';
+const LOG=[['1.9','12/15','一鍵匯出報加班表（Excel），可直接分享'],['1.8','12/13','時間改成 24 小時制、半小時一格；加入後保留日期時間；結束早於開始自動跨到隔天'],['1.7','12/13','開始、結束都能選日期，支援跨天加班'],['1.6','12/13','修正休息日倍率：前 2h ×1.34、再 6h ×1.67、之後 ×2.67'],['1.5','12/13','加回扣休息欄位'],['1.4','12/13','拿掉扣休息欄位'],['1.3','12/13','只算填入的加班時段；同一天多筆合併累計倍率；新增版本檢查'],['1.2','12/11','離線可用、桌面圖示'],['1.1','12/11','改成分頁、拿掉範例資料']];
 $('verNow').textContent=`v${VER}（${VDATE.replace(/-/g,'/')}）`;
 $('verLog').innerHTML=LOG.map(([v,d,t])=>`<li>v${v}（${d}）${esc(t)}</li>`).join('');
 let newer=null;
